@@ -1,883 +1,788 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { createClient } from '@supabase/supabase-js';
 
-const getEnvVar = (key) => {
-  try {
-    if (typeof window !== 'undefined' && window.__ENV__ && window.__ENV__[key]) {
-      return window.__ENV__[key];
-    }
-    if (typeof process !== 'undefined' && process.env && process.env[key]) {
-      return process.env[key];
-    }
-  } catch (e) {
-    // ignore
-  }
-  return '';
+// Inisialisasi Supabase dari Environment Variables Vercel
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+
+// Konfigurasi Admin Lokal
+const DEFAULT_ADMIN_PIN = '1234';
+const ADMIN_PIN_KEY = 'mbj_admin_pin';
+const ADMIN_SESSION_KEY = 'mbj_is_admin';
+const CUSTOM_IMAGES_KEY = 'mbj_custom_session_images';
+const USER_STORAGE_KEY = 'mbj_user_profile';
+
+// Path default gambar per sesi (tanpa label/nama file di layar)
+const DEFAULT_SESSION_IMAGES = {
+  beranda: '/illustrations/1.png',
+  bacaan: '/illustrations/2.png',
+  doa: '/illustrations/3.png',
+  sertifikat: '/illustrations/4.png',
+  admin: '/illustrations/5.png',
 };
 
-const SUPABASE_URL = getEnvVar('VITE_SUPABASE_URL');
-const SUPABASE_ANON_KEY = getEnvVar('VITE_SUPABASE_ANON_KEY');
-const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-
-// Daftar kitab & pasal untuk menyusun 365 hari bacaan berurutan (Kejadian - Wahyu)
-const BIBLE_BOOKS = [
-  ['Kejadian', 50], ['Keluaran', 40], ['Imamat', 27], ['Bilangan', 36], ['Ulangan', 34],
-  ['Yosua', 24], ['Hakim-hakim', 21], ['Rut', 4], ['1 Samuel', 31], ['2 Samuel', 24],
-  ['1 Raja-raja', 22], ['2 Raja-raja', 25], ['1 Tawarikh', 29], ['2 Tawarikh', 36],
-  ['Ezra', 10], ['Nehemia', 13], ['Ester', 10], ['Ayub', 42], ['Mazmur', 150],
-  ['Amsal', 31], ['Pengkhotbah', 12], ['Kidung Agung', 8], ['Yesaya', 66],
-  ['Yeremia', 52], ['Ratapan', 5], ['Yehezkiel', 48], ['Daniel', 12], ['Hosea', 14],
-  ['Yoel', 3], ['Amos', 9], ['Obaja', 1], ['Yunus', 4], ['Mikha', 7], ['Nahum', 3],
-  ['Habakuk', 3], ['Zefanya', 3], ['Hagai', 2], ['Zakharia', 14], ['Maleakhi', 4],
-  ['Matius', 28], ['Markus', 16], ['Lukas', 24], ['Yohanes', 21], ['Kisah Para Rasul', 28],
-  ['Roma', 16], ['1 Korintus', 16], ['2 Korintus', 13], ['Galatia', 6], ['Efesus', 6],
-  ['Filipi', 4], ['Kolose', 4], ['1 Tesalonika', 5], ['2 Tesalonika', 3], ['1 Timotius', 6],
-  ['2 Timotius', 4], ['Titus', 3], ['Filemon', 1], ['Ibrani', 13], ['Yakobus', 5],
-  ['1 Petrus', 5], ['2 Petrus', 3], ['1 Yohanes', 5], ['2 Yohanes', 1], ['3 Yohanes', 1],
-  ['Yudas', 1], ['Wahyu', 22]
+// Daftar opsi gambar bawaan di folder public/illustrations/
+const AVAILABLE_GALLERY = [
+  '/illustrations/1.png',
+  '/illustrations/2.png',
+  '/illustrations/3.png',
+  '/illustrations/4.png',
+  '/illustrations/5.png',
+  '/illustrations/6.png',
 ];
 
-function generate365DayPlan() {
-  const chapters = [];
-  BIBLE_BOOKS.forEach(([book, count]) => {
-    for (let i = 1; i <= count; i++) {
-      chapters.push({ book, chapter: i });
-    }
-  });
+// Navigasi khusus pengguna biasa (TIDAK ADA TAB ADMIN)
+const USER_TABS = [
+  { id: 'beranda', label: 'Beranda', icon: '🏠' },
+  { id: 'bacaan', label: 'Bacaan', icon: '📖' },
+  { id: 'doa', label: 'Doa', icon: '🙏' },
+  { id: 'sertifikat', label: 'Sertifikat', icon: '🏅' },
+];
 
+// Rencana bacaan 365 hari berurutan (Kejadian - Wahyu)
+const BIBLE_BOOKS = [
+  { name: 'Kejadian', chapters: 50 }, { name: 'Keluaran', chapters: 40 }, { name: 'Imamat', chapters: 27 },
+  { name: 'Bilangan', chapters: 36 }, { name: 'Ulangan', chapters: 34 }, { name: 'Yosua', chapters: 24 },
+  { name: 'Hakim-hakim', chapters: 21 }, { name: 'Rut', chapters: 4 }, { name: '1 Samuel', chapters: 31 },
+  { name: '2 Samuel', chapters: 24 }, { name: '1 Raja-raja', chapters: 22 }, { name: '2 Raja-raja', chapters: 25 },
+  { name: '1 Tawarikh', chapters: 29 }, { name: '2 Tawarikh', chapters: 36 }, { name: 'Ezra', chapters: 10 },
+  { name: 'Nehemia', chapters: 13 }, { name: 'Ester', chapters: 10 }, { name: 'Ayub', chapters: 42 },
+  { name: 'Mazmur', chapters: 150 }, { name: 'Amsal', chapters: 31 }, { name: 'Pengkhotbah', chapters: 12 },
+  { name: 'Kidung Agung', chapters: 8 }, { name: 'Yesaya', chapters: 66 }, { name: 'Yeremia', chapters: 52 },
+  { name: 'Ratapan', chapters: 5 }, { name: 'Yehezkiel', chapters: 48 }, { name: 'Daniel', chapters: 12 },
+  { name: 'Hosea', chapters: 14 }, { name: 'Yoel', chapters: 3 }, { name: 'Amos', chapters: 9 },
+  { name: 'Obaja', chapters: 1 }, { name: 'Yunus', chapters: 4 }, { name: 'Mikha', chapters: 7 },
+  { name: 'Nahum', chapters: 3 }, { name: 'Habakuk', chapters: 3 }, { name: 'Zefanya', chapters: 3 },
+  { name: 'Hagai', chapters: 2 }, { name: 'Zakharia', chapters: 14 }, { name: 'Maleakhi', chapters: 4 },
+  { name: 'Matius', chapters: 28 }, { name: 'Markus', chapters: 16 }, { name: 'Lukas', chapters: 24 },
+  { name: 'Yohanes', chapters: 21 }, { name: 'Kisah Para Rasul', chapters: 28 }, { name: 'Roma', chapters: 16 },
+  { name: '1 Korintus', chapters: 16 }, { name: '2 Korintus', chapters: 13 }, { name: 'Galatia', chapters: 6 },
+  { name: 'Efesus', chapters: 6 }, { name: 'Filipi', chapters: 4 }, { name: 'Kolose', chapters: 4 },
+  { name: '1 Tesalonika', chapters: 5 }, { name: '2 Tesalonika', chapters: 3 }, { name: '1 Timotius', chapters: 6 },
+  { name: '2 Timotius', chapters: 4 }, { name: 'Titus', chapters: 3 }, { name: 'Filemon', chapters: 1 },
+  { name: 'Ibrani', chapters: 13 }, { name: 'Yakobus', chapters: 5 }, { name: '1 Petrus', chapters: 5 },
+  { name: '2 Petrus', chapters: 3 }, { name: '1 Yohanes', chapters: 5 }, { name: '2 Yohanes', chapters: 1 },
+  { name: '3 Yohanes', chapters: 1 }, { name: 'Yudas', chapters: 1 }, { name: 'Wahyu', chapters: 22 },
+];
+
+function generate365Plan() {
+  const allChapters = [];
+  for (const book of BIBLE_BOOKS) {
+    for (let ch = 1; ch <= book.chapters; ch++) {
+      allChapters.push(`${book.name} ${ch}`);
+    }
+  }
   const plan = [];
-  const totalChapters = chapters.length; // 1189 pasal
-  const basePerDay = Math.floor(totalChapters / 365);
-  let extra = totalChapters % 365;
+  const totalChapters = allChapters.length;
+  const perDayBase = Math.floor(totalChapters / 365);
+  let remainder = totalChapters % 365;
   let index = 0;
 
   for (let day = 1; day <= 365; day++) {
-    const count = basePerDay + (extra > 0 ? 1 : 0);
-    if (extra > 0) extra--;
-    const slice = chapters.slice(index, index + count);
+    const count = perDayBase + (remainder > 0 ? 1 : 0);
+    if (remainder > 0) remainder--;
+    const slice = allChapters.slice(index, index + count);
     index += count;
-
-    const first = slice[0];
-    const last = slice[slice.length - 1];
-    let label = '';
-    if (first.book === last.book) {
-      label = first.chapter === last.chapter
-        ? `${first.book} ${first.chapter}`
-        : `${first.book} ${first.chapter}–${last.chapter}`;
-    } else {
-      label = `${first.book} ${first.chapter} – ${last.book} ${last.chapter}`;
-    }
-
-    plan.push({
-      day,
-      passage: label,
-      bookGroup: first.book,
-      chaptersCount: slice.length,
-    });
+    const label = slice.length > 1 ? `${slice[0]} – ${slice[slice.length - 1]}` : slice[0];
+    plan.push({ day, passage: label });
   }
   return plan;
 }
 
-const DEFAULT_ILLUSTRATIONS = [
-  { id: 1, title: 'Ilustrasi 1', subtitle: 'Kasih & Pengharapan', src: '/illustrations/ilustrasi-1.jpg' },
-  { id: 2, title: 'Ilustrasi 2', subtitle: 'Damai Sejahtera', src: '/illustrations/ilustrasi-2.jpg' },
-  { id: 3, title: 'Ilustrasi 3', subtitle: 'Doa Harian', src: '/illustrations/ilustrasi-3.jpg' },
-  { id: 4, title: 'Ilustrasi 4', subtitle: 'Terang Dunia', src: '/illustrations/ilustrasi-4.jpg' },
-  { id: 5, title: 'Ilustrasi 5', subtitle: 'Iman yang Bertumbuh', src: '/illustrations/ilustrasi-5.jpg' },
-  { id: 6, title: 'Ilustrasi 6', subtitle: 'Bersyukur Selalu', src: '/illustrations/ilustrasi-6.jpg' },
-];
+const READING_PLAN = generate365Plan();
 
-const INITIAL_PERSONAL_PRAYERS = [
-  {
-    id: 1,
-    content: 'Tuhan Yesus, berikan aku hati yang konsisten untuk membaca Firman-Mu setiap hari sepanjang tahun ini.',
-    isAnswered: false,
-    date: 'Hari ini',
-  },
-];
+// Komponen Banner Gambar Murni (tanpa teks/label/nama file)
+function SessionBanner({ activeTab, customImages }) {
+  const src = customImages?.[activeTab] || DEFAULT_SESSION_IMAGES[activeTab] || DEFAULT_SESSION_IMAGES.beranda;
 
-const INITIAL_COMMUNITY_PRAYERS = [
-  {
-    id: 101,
-    author: 'Rina',
-    content: 'Mohon dukungan doa untuk kesembuhan orang tua saya dan kekuatan bagi keluarga kami.',
-    amenCount: 12,
-    hasPrayed: false,
-    date: '2 jam lalu',
-  },
-  {
-    id: 102,
-    author: 'Daniel',
-    content: 'Doakan proses wawancara kerja minggu depan agar berjalan sesuai kehendak Tuhan.',
-    amenCount: 8,
-    hasPrayed: false,
-    date: '5 jam lalu',
-  },
-];
-
-// Komponen Ikon SVG Inline (ringan & bebas konflik React 18)
-function IconBase({ children, className = 'w-5 h-5' }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      {children}
-    </svg>
+    <div className="overflow-hidden rounded-2xl border border-amber-900/10 mb-4 bg-stone-100 shadow-sm">
+      <img
+        src={src}
+        alt=""
+        aria-hidden="true"
+        className="w-full h-44 object-cover block"
+      />
+    </div>
   );
 }
 
-const IconBook = ({ className }) => (
-  <IconBase className={className}>
-    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-  </IconBase>
-);
-
-const IconFlame = ({ className }) => (
-  <IconBase className={className}>
-    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-  </IconBase>
-);
-
-const IconHeart = ({ className }) => (
-  <IconBase className={className}>
-    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-  </IconBase>
-);
-
-const IconAward = ({ className }) => (
-  <IconBase className={className}>
-    <circle cx="12" cy="8" r="7" />
-    <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />
-  </IconBase>
-);
-
-const IconCheck = ({ className }) => (
-  <IconBase className={className}>
-    <polyline points="20 6 9 17 4 12" />
-  </IconBase>
-);
-
-const IconShield = ({ className }) => (
-  <IconBase className={className}>
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-  </IconBase>
-);
-
-const IconUpload = ({ className }) => (
-  <IconBase className={className}>
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-    <polyline points="17 8 12 3 7 8" />
-    <line x1="12" y1="3" x2="12" y2="15" />
-  </IconBase>
-);
-
-const IconTrash = ({ className }) => (
-  <IconBase className={className}>
-    <polyline points="3 6 5 6 21 6" />
-    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-    <path d="M10 11v6" />
-    <path d="M14 11v6" />
-    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-  </IconBase>
-);
-
 export default function App() {
-  const readingPlan = useMemo(() => generate365DayPlan(), []);
-  const fileInputRef = useRef(null);
-  const [uploadSlotId, setUploadSlotId] = useState(null);
-
-  // State User & Onboarding
   const [user, setUser] = useState(null);
-  const [nicknameInput, setNicknameInput] = useState('');
+  const [nameInput, setNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
+  const [loadingLogin, setLoadingLogin] = useState(false);
 
-  // Navigasi
-  const [activeTab, setActiveTab] = useState('dashboard'); // dashboard | reading | prayer | certificate | admin
-
-  // Ilustrasi (6 slot)
-  const [illustrations, setIllustrations] = useState(DEFAULT_ILLUSTRATIONS);
-
-  // Progres Bacaan & Streak
+  const [activeTab, setActiveTab] = useState('beranda');
   const [completedDays, setCompletedDays] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [prayers, setPrayers] = useState([]);
+  const [newPrayer, setNewPrayer] = useState('');
+  const [isPrivatePrayer, setIsPrivatePrayer] = useState(false);
 
-  // Ruang Doa
-  const [prayerSubTab, setPrayerSubTab] = useState('private'); // private | community
-  const [personalPrayers, setPersonalPrayers] = useState(INITIAL_PERSONAL_PRAYERS);
-  const [communityPrayers, setCommunityPrayers] = useState(INITIAL_COMMUNITY_PRAYERS);
-  const [newPrayerText, setNewPrayerText] = useState('');
-
-  // Devotional / Ayat Admin
   const [devotional, setDevotional] = useState({
-    reference: 'Mazmur 119:105',
-    verse: 'Firman-Mu itu pelita bagi kakiku dan terang bagi jalanku.',
-    message: 'Tetap semangat melangkah hari ini! Tuhan berjalan bersamamu.',
+    verse: 'Mazmur 119:105 — Firman-Mu itu pelita bagi kakiku dan terang bagi jalanku.',
+    message: 'Tetap semangat bertumbuh bersama Tuhan hari ini. Kamu tidak sendiri!',
   });
 
-  // Admin
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState(false);
-  const [adminPin, setAdminPin] = useState('');
-  const [adminRefInput, setAdminRefInput] = useState(devotional.reference);
-  const [adminVerseInput, setAdminVerseInput] = useState(devotional.verse);
-  const [adminMsgInput, setAdminMsgInput] = useState(devotional.message);
+  // State khusus Admin tersembunyi
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [secretClicks, setSecretClicks] = useState(0);
+  const [showAdminPinModal, setShowAdminPinModal] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [pinSavedMsg, setPinSavedMsg] = useState('');
 
-  // Hitung Streak sederhana
-  const streakCount = useMemo(() => {
-    if (completedDays.length === 0) return 0;
-    const sorted = [...completedDays].sort((a, b) => a - b);
-    let maxStreak = 1;
-    let current = 1;
-    for (let i = 1; i < sorted.length; i++) {
-      if (sorted[i] === sorted[i - 1] + 1) {
-        current++;
-        maxStreak = Math.max(maxStreak, current);
-      } else if (sorted[i] !== sorted[i - 1]) {
-        current = 1;
-      }
+  const [customImages, setCustomImages] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(CUSTOM_IMAGES_KEY)) || {};
+    } catch {
+      return {};
     }
-    return maxStreak;
-  }, [completedDays]);
+  });
 
+  // Load sesi user & devotional saat pertama dibuka
+  useEffect(() => {
+    try {
+      const savedUser = localStorage.getItem(USER_STORAGE_KEY);
+      if (savedUser) {
+        const parsed = JSON.parse(savedUser);
+        setUser(parsed);
+        loadUserData(parsed.email);
+      }
+      if (localStorage.getItem(ADMIN_SESSION_KEY) === 'true') {
+        setIsAdmin(true);
+      }
+    } catch {
+      // Abaikan error localStorage
+    }
+    loadDevotional();
+    loadPrayers();
+  }, []);
+
+  const getSavedPin = () => localStorage.getItem(ADMIN_PIN_KEY) || DEFAULT_ADMIN_PIN;
+
+  async function loadDevotional() {
+    if (!supabase) return;
+    const { data } = await supabase
+      .from('devotionals')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (data) {
+      setDevotional({
+        verse: data.verse || devotional.verse,
+        message: data.message || devotional.message,
+      });
+    }
+  }
+
+  async function loadUserData(email) {
+    if (!supabase || !email) return;
+    const { data } = await supabase
+      .from('reading_progress')
+      .select('day_number')
+      .eq('user_email', email);
+    if (data) {
+      setCompletedDays(data.map((item) => item.day_number));
+    }
+  }
+
+  async function loadPrayers() {
+    if (!supabase) return;
+    const { data } = await supabase
+      .from('prayers')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (data) {
+      setPrayers(data);
+    }
+  }
+
+  // Login Pengguna Baru
+  async function handleLogin(e) {
+    e.preventDefault();
+    if (!nameInput.trim() || !emailInput.trim()) return;
+    setLoadingLogin(true);
+
+    const profile = {
+      name: nameInput.trim(),
+      email: emailInput.trim().toLowerCase(),
+    };
+
+    try {
+      if (supabase) {
+        await supabase.from('profiles').upsert(
+          { email: profile.email, name: profile.name },
+          { onConflict: 'email' }
+        );
+      }
+    } catch {
+      // Lanjutkan ke lokal jika jaringan/policy bermasalah
+    }
+
+    // Pastikan setiap akun baru login selalu mode user biasa (tanpa admin)
+    localStorage.removeItem(ADMIN_SESSION_KEY);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(profile));
+    setIsAdmin(false);
+    setUser(profile);
+    setActiveTab('beranda');
+    await loadUserData(profile.email);
+    setLoadingLogin(false);
+  }
+
+  function handleLogout() {
+    localStorage.removeItem(USER_STORAGE_KEY);
+    localStorage.removeItem(ADMIN_SESSION_KEY);
+    setUser(null);
+    setIsAdmin(false);
+    setCompletedDays([]);
+    setActiveTab('beranda');
+  }
+
+  async function toggleDay(day) {
+    if (!user) return;
+    const isDone = completedDays.includes(day);
+    const updated = isDone
+      ? completedDays.filter((d) => d !== day)
+      : [...completedDays, day].sort((a, b) => a - b);
+
+    setCompletedDays(updated);
+
+    if (!supabase) return;
+    if (isDone) {
+      await supabase
+        .from('reading_progress')
+        .delete()
+        .match({ user_email: user.email, day_number: day });
+    } else {
+      await supabase
+        .from('reading_progress')
+        .insert({ user_email: user.email, day_number: day });
+    }
+  }
+
+  async function handleSubmitPrayer(e) {
+    e.preventDefault();
+    if (!newPrayer.trim() || !user) return;
+
+    const payload = {
+      user_name: user.name,
+      user_email: user.email,
+      content: newPrayer.trim(),
+      is_private: isPrivatePrayer,
+      is_answered: false,
+      pray_count: 0,
+    };
+
+    if (supabase) {
+      const { data } = await supabase.from('prayers').insert(payload).select().single();
+      if (data) setPrayers((prev) => [data, ...prev]);
+    } else {
+      setPrayers((prev) => [{ id: Date.now(), ...payload }, ...prev]);
+    }
+    setNewPrayer('');
+  }
+
+  async function handlePrayForSomeone(prayer) {
+    const nextCount = (prayer.pray_count || 0) + 1;
+    setPrayers((prev) =>
+      prev.map((p) => (p.id === prayer.id ? { ...p, pray_count: nextCount } : p))
+    );
+    if (supabase && prayer.id) {
+      await supabase.from('prayers').update({ pray_count: nextCount }).eq('id', prayer.id);
+    }
+  }
+
+  async function handleToggleAnswered(prayer) {
+    const nextVal = !prayer.is_answered;
+    setPrayers((prev) =>
+      prev.map((p) => (p.id === prayer.id ? { ...p, is_answered: nextVal } : p))
+    );
+    if (supabase && prayer.id) {
+      await supabase.from('prayers').update({ is_answered: nextVal }).eq('id', prayer.id);
+    }
+  }
+
+  // Pemicu tersembunyi Admin: klik judul 5x
+  function handleSecretAdminTrigger() {
+    const next = secretClicks + 1;
+    if (next >= 5) {
+      setSecretClicks(0);
+      setPinError('');
+      setPinInput('');
+      setShowAdminPinModal(true);
+    } else {
+      setSecretClicks(next);
+    }
+  }
+
+  function handleVerifyPin(e) {
+    e.preventDefault();
+    if (pinInput.trim() === getSavedPin()) {
+      localStorage.setItem(ADMIN_SESSION_KEY, 'true');
+      setIsAdmin(true);
+      setShowAdminPinModal(false);
+      setActiveTab('admin');
+    } else {
+      setPinError('PIN salah. Coba lagi.');
+    }
+  }
+
+  function handleChangePin(e) {
+    e.preventDefault();
+    if (newPinInput.trim().length < 4) {
+      setPinSavedMsg('PIN minimal 4 karakter.');
+      return;
+    }
+    localStorage.setItem(ADMIN_PIN_KEY, newPinInput.trim());
+    setNewPinInput('');
+    setPinSavedMsg('PIN admin berhasil diperbarui!');
+    setTimeout(() => setPinSavedMsg(''), 3000);
+  }
+
+  async function handleSaveDevotional(e) {
+    e.preventDefault();
+    if (supabase) {
+      await supabase.from('devotionals').insert({
+        verse: devotional.verse,
+        message: devotional.message,
+      });
+    }
+    alert('Ayat harian dan kata penyemangat berhasil diperbarui!');
+  }
+
+  function handleSelectSessionImage(tabKey, imageUrl) {
+    const next = { ...customImages, [tabKey]: imageUrl };
+    setCustomImages(next);
+    localStorage.setItem(CUSTOM_IMAGES_KEY, JSON.stringify(next));
+  }
+
+  const streakCount = useMemo(() => completedDays.length, [completedDays]);
   const progressPercent = Math.round((completedDays.length / 365) * 100);
 
-  const handleLogin = (e) => {
-    e.preventDefault();
-    if (!nicknameInput.trim() || !emailInput.trim()) return;
-    setUser({
-      nickname: nicknameInput.trim(),
-      email: emailInput.trim().toLowerCase(),
-    });
-  };
-
-  const toggleDayComplete = (dayNum) => {
-    setCompletedDays((prev) =>
-      prev.includes(dayNum) ? prev.filter((d) => d !== dayNum) : [...prev, dayNum]
-    );
-  };
-
-  const filteredPlan = useMemo(() => {
-    if (!searchQuery.trim()) return readingPlan.slice(0, 60);
-    const q = searchQuery.toLowerCase();
-    return readingPlan.filter(
-      (item) =>
-        item.passage.toLowerCase().includes(q) ||
-        String(item.day).includes(q)
-    );
-  }, [readingPlan, searchQuery]);
-
-  const handleAddPersonalPrayer = (e) => {
-    e.preventDefault();
-    if (!newPrayerText.trim()) return;
-    setPersonalPrayers((prev) => [
-      { id: Date.now(), content: newPrayerText.trim(), isAnswered: false, date: 'Baru saja' },
-      ...prev,
-    ]);
-    setNewPrayerText('');
-  };
-
-  const togglePrayerAnswered = (id) => {
-    setPersonalPrayers((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, isAnswered: !p.isAnswered } : p))
-    );
-  };
-
-  const deletePersonalPrayer = (id) => {
-    setPersonalPrayers((prev) => prev.filter((p) => p.id !== id));
-  };
-
-  const handleAddCommunityPrayer = (e) => {
-    e.preventDefault();
-    if (!newPrayerText.trim()) return;
-    setCommunityPrayers((prev) => [
-      {
-        id: Date.now(),
-        author: user ? user.nickname : 'Sahabat',
-        content: newPrayerText.trim(),
-        amenCount: 0,
-        hasPrayed: false,
-        date: 'Baru saja',
-      },
-      ...prev,
-    ]);
-    setNewPrayerText('');
-  };
-
-  const toggleAmenCommunity = (id) => {
-    setCommunityPrayers((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        const nextPrayed = !p.hasPrayed;
-        return {
-          ...p,
-          hasPrayed: nextPrayed,
-          amenCount: nextPrayed ? p.amenCount + 1 : Math.max(0, p.amenCount - 1),
-        };
-      })
-    );
-  };
-
-  const handleIllustrationUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file || !uploadSlotId) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setIllustrations((prev) =>
-        prev.map((item) => (item.id === uploadSlotId ? { ...item, src: reader.result } : item))
-      );
-      setUploadSlotId(null);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleUnlockAdmin = (e) => {
-    e.preventDefault();
-    if (adminPin === '1234') {
-      setIsAdminUnlocked(true);
-    } else {
-      alert('PIN salah! PIN default adalah 1234.');
-    }
-  };
-
-  const handleSaveDevotional = (e) => {
-    e.preventDefault();
-    setDevotional({
-      reference: adminRefInput.trim() || 'Mazmur 119:105',
-      verse: adminVerseInput.trim() || 'Firman-Mu itu pelita bagi kakiku dan terang bagi jalanku.',
-      message: adminMsgInput.trim() || 'Tetap semangat melangkah hari ini!',
-    });
-    alert('Ayat & kata penyemangat berhasil diperbarui!');
-  };
-
-  // Halaman Onboarding / Login
+  // =========================================================
+  // 1. HALAMAN DEPAN (SEBELUM LOGIN) — BERSIH TANPA GALERI
+  // =========================================================
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#FAF8F5] text-[#2F3A34] flex items-center justify-center p-4 font-sans">
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-sm border border-[#E6E0D6] overflow-hidden">
-          <div className="bg-[#5A7D6C] text-white px-6 py-8 text-center">
-            <span className="inline-block text-[11px] tracking-[0.2em] uppercase bg-white/15 px-3 py-1 rounded-full mb-3">
-              ILUSTRASI KRISTEN
-            </span>
-            <h1 className="text-2xl font-bold tracking-wide">MY BIBLE JOURNEY</h1>
-            <p className="text-xs text-white/85 mt-1">Rencana Bacaan Alkitab 365 Hari</p>
-          </div>
+      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-white rounded-3xl shadow-lg border border-amber-900/10 p-6 sm:p-8">
+          <p className="text-xs font-semibold tracking-widest text-amber-700 uppercase">
+            ILUSTRASI KRISTEN
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-stone-800 mt-1">
+            MY BIBLE JOURNEY
+          </h1>
+          <p className="text-sm text-stone-500 mt-1">Rencana Bacaan Alkitab 365 Hari</p>
 
-          <div className="p-6">
-            <div className="bg-[#FAF8F5] border border-[#EAE4DA] rounded-2xl p-4 mb-5 text-sm leading-relaxed text-[#46524B]">
-              Shalom sahabat! Senang kamu ada disini, mari bertumbuh bersama Tuhan dalam firmanNYA setiap hari dan saling menguatkan dalam doa. Apapun situasimu hari ini kamu tidak sendiri. Tuhan Yesus selalu menyertai.
+          <p className="text-sm text-stone-600 mt-4 leading-relaxed">
+            Shalom sahabat! Senang kamu ada di sini, mari bertumbuh bersama Tuhan dalam firman-Nya
+            setiap hari dan saling menguatkan dalam doa. Apapun situasimu hari ini kamu tidak sendiri.
+            Tuhan Yesus selalu menyertai.
+          </p>
+
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-stone-600 mb-1">
+                Nama Panggilan
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Contoh: Dina"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#5A7D6C] mb-1">
-                  Nama Panggilan
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={nicknameInput}
-                  onChange={(e) => setNicknameInput(e.target.value)}
-                  placeholder="Contoh: Dina"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#D8D1C5] focus:outline-none focus:ring-2 focus:ring-[#5A7D6C] text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#5A7D6C] mb-1">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="nama@email.com"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#D8D1C5] focus:outline-none focus:ring-2 focus:ring-[#5A7D6C] text-sm"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full bg-[#5A7D6C] hover:bg-[#496758] text-white font-semibold py-3 rounded-xl transition text-sm"
-              >
-                Mulai Perjalanan
-              </button>
-            </form>
-
-            <div className="mt-6">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8C8476] mb-2 text-center">
-                Galeri Tema Ilustrasi Kristen
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {illustrations.map((item) => (
-                  <div
-                    key={item.id}
-                    className="aspect-square rounded-xl overflow-hidden border border-[#EAE4DA] bg-[#F3EFE9] flex items-center justify-center relative"
-                  >
-                    <img
-                      src={item.src}
-                      alt={item.title}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                    <span className="text-[10px] text-[#8C8476] px-1 text-center">
-                      {String(item.title)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+            <div>
+              <label className="block text-xs font-semibold text-stone-600 mb-1">
+                Email
+              </label>
+              <input
+                type="email"
+                required
+                placeholder="nama@email.com"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
             </div>
-          </div>
+
+            <button
+              type="submit"
+              disabled={loadingLogin}
+              className="w-full bg-amber-700 hover:bg-amber-800 text-white font-semibold py-2.5 rounded-xl text-sm transition"
+            >
+              {loadingLogin ? 'Memproses...' : 'Mulai Perjalanan'}
+            </button>
+          </form>
         </div>
       </div>
     );
   }
 
+  // =========================================================
+  // 2. DASHBOARD SETELAH LOGIN
+  // =========================================================
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#2F3A34] font-sans pb-24">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleIllustrationUpload}
-      />
-
+    <div className="min-h-screen bg-[#FAF7F2] pb-24">
       {/* Header */}
-      <header className="bg-white border-b border-[#EAE4DA] sticky top-0 z-20">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-stone-200">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
           <div>
-            <h1 className="font-bold text-base text-[#5A7D6C] tracking-wide">MY BIBLE JOURNEY</h1>
-            <p className="text-xs text-[#7D776C]">
-              Shalom, <span className="font-semibold text-[#2F3A34]">{user.nickname}</span>
-            </p>
+            <h1
+              onClick={handleSecretAdminTrigger}
+              className="text-sm font-bold tracking-wide text-stone-800 select-none cursor-default"
+            >
+              MY BIBLE JOURNEY
+            </h1>
+            <p className="text-xs text-stone-500">Shalom, {user.name}</p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 bg-[#FDF3E3] text-[#B8862F] px-3 py-1 rounded-full text-xs font-bold">
-              <IconFlame className="w-4 h-4" />
-              <span>{streakCount} Hari</span>
-            </div>
-            {isSupabaseConfigured && (
-              <span className="hidden sm:inline-block text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
-                Supabase Aktif
-              </span>
-            )}
+            <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+              🔥 {streakCount} Hari
+            </span>
+            <button
+              onClick={handleLogout}
+              className="text-xs text-stone-400 hover:text-stone-700 px-2 py-1"
+            >
+              Keluar
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 pt-5 space-y-5">
-        {/* TAB: DASHBOARD */}
-        {activeTab === 'dashboard' && (
-          <>
-            {/* Kartu Ayat Admin */}
-            <div className="bg-[#5A7D6C] text-white rounded-3xl p-5 shadow-sm">
-              <span className="text-[10px] uppercase tracking-[0.18em] bg-white/15 px-2.5 py-1 rounded-full">
-                Ayat & Penyemangat Hari Ini
-              </span>
-              <p className="text-base sm:text-lg font-medium mt-3 leading-relaxed">
-                "{devotional.verse}"
+      {/* Konten Utama */}
+      <main className="max-w-2xl mx-auto px-4 pt-4">
+        {/* Banner Gambar Murni per Sesi (tanpa teks/label/nama file) */}
+        <SessionBanner activeTab={activeTab} customImages={customImages} />
+
+        {/* TAB: BERANDA */}
+        {activeTab === 'beranda' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 mb-1">
+                Ayat Hari Ini
               </p>
-              <p className="text-xs font-semibold text-[#F4E3C1] mt-1">{devotional.reference}</p>
-              <p className="text-xs text-white/85 mt-3 pt-3 border-t border-white/15">
+              <p className="text-sm font-medium text-stone-800 leading-relaxed">
+                {devotional.verse}
+              </p>
+              <p className="text-xs text-stone-500 mt-3 pt-3 border-t border-stone-100 leading-relaxed">
                 {devotional.message}
               </p>
             </div>
 
-            {/* Ringkasan Progres */}
-            <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA]">
+            <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
               <div className="flex items-center justify-between mb-2">
-                <h2 className="font-bold text-sm">Progres Bacaan 365 Hari</h2>
-                <span className="text-xs font-bold text-[#5A7D6C]">
-                  {completedDays.length} / 365 ({progressPercent}%)
-                </span>
+                <span className="text-xs font-semibold text-stone-700">Progres 365 Hari</span>
+                <span className="text-xs font-bold text-amber-700">{progressPercent}%</span>
               </div>
-              <div className="w-full h-3 bg-[#EFEAE2] rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#C89F5B] transition-all duration-300"
+                  className="h-full bg-amber-600 rounded-full transition-all"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <p className="text-xs text-[#7D776C] mt-2">
-                Urutan bacaan lengkap dari Kejadian hingga Wahyu.
+              <p className="text-xs text-stone-500 mt-2">
+                {completedDays.length} dari 365 hari telah dibaca.
               </p>
             </div>
-
-            {/* Galeri 6 Ilustrasi Kristen */}
-            <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA]">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-bold text-sm">Galeri Ilustrasi Kristen</h2>
-                <span className="text-[11px] text-[#7D776C]">Ketuk untuk ganti gambar</span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {illustrations.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setUploadSlotId(item.id);
-                      fileInputRef.current?.click();
-                    }}
-                    className="group relative aspect-square rounded-2xl overflow-hidden border border-[#EAE4DA] bg-[#F5F1EB] text-left"
-                  >
-                    <img
-                      src={item.src}
-                      alt={item.title}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent p-2 text-white">
-                      <p className="text-xs font-semibold leading-tight">{String(item.title)}</p>
-                      <p className="text-[10px] text-white/80">{String(item.subtitle)}</p>
-                    </div>
-                    <div className="absolute top-2 right-2 bg-white/85 text-[#5A7D6C] p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition">
-                      <IconUpload className="w-3.5 h-3.5" />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
+          </div>
         )}
 
-        {/* TAB: BACAAN ALKITAB */}
-        {activeTab === 'reading' && (
-          <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 className="font-bold text-base">Bacaan Alkitab (Kejadian – Wahyu)</h2>
-                <p className="text-xs text-[#7D776C]">Centang hari yang sudah selesai dibaca</p>
-              </div>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari hari / kitab..."
-                className="px-3 py-2 rounded-xl border border-[#D8D1C5] text-xs focus:outline-none focus:ring-2 focus:ring-[#5A7D6C]"
-              />
-            </div>
-
+        {/* TAB: BACAAN 365 HARI */}
+        {activeTab === 'bacaan' && (
+          <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+            <h2 className="text-sm font-bold text-stone-800 mb-3">
+              Rencana Bacaan 365 Hari (Kejadian – Wahyu)
+            </h2>
             <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
-              {filteredPlan.map((item) => {
-                const isDone = completedDays.includes(item.day);
+              {READING_PLAN.map((item) => {
+                const done = completedDays.includes(item.day);
                 return (
                   <button
                     key={item.day}
-                    type="button"
-                    onClick={() => toggleDayComplete(item.day)}
-                    className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl border text-left transition ${
-                      isDone
-                        ? 'bg-[#EEF4F0] border-[#5A7D6C]/40'
-                        : 'bg-[#FAF8F5] border-[#EAE4DA] hover:bg-[#F3EFE8]'
+                    onClick={() => toggleDay(item.day)}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition ${
+                      done
+                        ? 'bg-amber-50 border-amber-300 text-amber-900'
+                        : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100'
                     }`}
                   >
                     <div>
-                      <span className="text-[11px] font-bold text-[#5A7D6C] uppercase">
-                        Hari {item.day}
-                      </span>
-                      <p className={`text-sm font-medium ${isDone ? 'line-through text-[#6D7B73]' : ''}`}>
-                        {item.passage}
-                      </p>
+                      <span className="text-xs font-bold mr-2">Hari {item.day}</span>
+                      <span className="text-xs">{item.passage}</span>
                     </div>
-                    <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center border ${
-                        isDone
-                          ? 'bg-[#5A7D6C] border-[#5A7D6C] text-white'
-                          : 'border-[#C9C1B4] bg-white'
-                      }`}
-                    >
-                      {isDone && <IconCheck className="w-4 h-4" />}
-                    </div>
+                    <span className="text-sm">{done ? '✅' : '⬜'}</span>
                   </button>
                 );
               })}
             </div>
-            {!searchQuery && (
-              <p className="text-[11px] text-[#8C8476] mt-3 text-center">
-                Menampilkan Hari 1–60. Gunakan kolom pencarian untuk melihat Hari 61–365.
-              </p>
-            )}
           </div>
         )}
 
-        {/* TAB: RUANG DOA */}
-        {activeTab === 'prayer' && (
+        {/* TAB: DOA */}
+        {activeTab === 'doa' && (
           <div className="space-y-4">
-            <div className="flex gap-2 bg-white p-1.5 rounded-2xl border border-[#EAE4DA]">
-              <button
-                type="button"
-                onClick={() => setPrayerSubTab('private')}
-                className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
-                  prayerSubTab === 'private'
-                    ? 'bg-[#5A7D6C] text-white'
-                    : 'text-[#5A7D6C] hover:bg-[#FAF8F5]'
-                }`}
-              >
-                Jurnal Doaku & Terjawab
-              </button>
-              <button
-                type="button"
-                onClick={() => setPrayerSubTab('community')}
-                className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
-                  prayerSubTab === 'community'
-                    ? 'bg-[#5A7D6C] text-white'
-                    : 'text-[#5A7D6C] hover:bg-[#FAF8F5]'
-                }`}
-              >
-                Doakan Sesama
-              </button>
-            </div>
-
-            {prayerSubTab === 'private' ? (
-              <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA] space-y-4">
-                <h2 className="font-bold text-sm">Jurnal Doaku & Doa yang Terjawab</h2>
-                <form onSubmit={handleAddPersonalPrayer} className="space-y-2">
-                  <textarea
-                    rows={3}
-                    value={newPrayerText}
-                    onChange={(e) => setNewPrayerText(e.target.value)}
-                    placeholder="Tulis pokok doa pribadimu di sini..."
-                    className="w-full p-3 rounded-2xl border border-[#D8D1C5] text-sm focus:outline-none focus:ring-2 focus:ring-[#5A7D6C]"
+            <form
+              onSubmit={handleSubmitPrayer}
+              className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3"
+            >
+              <h2 className="text-sm font-bold text-stone-800">Tulis Pokok Doa</h2>
+              <textarea
+                rows={3}
+                value={newPrayer}
+                onChange={(e) => setNewPrayer(e.target.value)}
+                placeholder="Tuliskan doa pribadi atau permohonan doa bersama..."
+                className="w-full rounded-xl border border-stone-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-xs text-stone-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isPrivatePrayer}
+                    onChange={(e) => setIsPrivatePrayer(e.target.checked)}
+                    className="rounded"
                   />
-                  <button
-                    type="submit"
-                    className="bg-[#5A7D6C] text-white px-4 py-2 rounded-xl text-xs font-semibold"
-                  >
-                    Simpan ke Jurnal Doa
-                  </button>
-                </form>
-
-                <div className="space-y-2">
-                  {personalPrayers.map((p) => (
-                    <div
-                      key={p.id}
-                      className={`p-4 rounded-2xl border ${
-                        p.isAnswered
-                          ? 'bg-[#EEF4F0] border-[#5A7D6C]/30'
-                          : 'bg-[#FAF8F5] border-[#EAE4DA]'
-                      }`}
-                    >
-                      <p className="text-sm">{p.content}</p>
-                      <div className="flex items-center justify-between mt-3 pt-2 border-t border-black/5">
-                        <span className="text-[11px] text-[#7D776C]">{p.date}</span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => togglePrayerAnswered(p.id)}
-                            className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${
-                              p.isAnswered
-                                ? 'bg-[#5A7D6C] text-white'
-                                : 'bg-white border border-[#5A7D6C] text-[#5A7D6C]'
-                            }`}
-                          >
-                            {p.isAnswered ? 'Sudah Terjawab' : 'Tandai Terjawab'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deletePersonalPrayer(p.id)}
-                            className="text-red-500 p-1"
-                            aria-label="Hapus doa"
-                          >
-                            <IconTrash className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                  Simpan sebagai doa pribadi
+                </label>
+                <button
+                  type="submit"
+                  className="bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold px-4 py-2 rounded-xl"
+                >
+                  Kirim Doa
+                </button>
               </div>
-            ) : (
-              <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA] space-y-4">
-                <h2 className="font-bold text-sm">Doakan Sesama</h2>
-                <form onSubmit={handleAddCommunityPrayer} className="space-y-2">
-                  <textarea
-                    rows={3}
-                    value={newPrayerText}
-                    onChange={(e) => setNewPrayerText(e.target.value)}
-                    placeholder="Bagikan pokok doa agar sahabat lain bisa ikut mendoakan..."
-                    className="w-full p-3 rounded-2xl border border-[#D8D1C5] text-sm focus:outline-none focus:ring-2 focus:ring-[#5A7D6C]"
-                  />
-                  <button
-                    type="submit"
-                    className="bg-[#C89F5B] text-white px-4 py-2 rounded-xl text-xs font-semibold"
-                  >
-                    Kirim Pokok Doa
-                  </button>
-                </form>
+            </form>
 
-                <div className="space-y-2">
-                  {communityPrayers.map((p) => (
-                    <div key={p.id} className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DA]">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold text-[#5A7D6C]">{p.author}</span>
-                        <span className="text-[11px] text-[#7D776C]">{p.date}</span>
-                      </div>
-                      <p className="text-sm">{p.content}</p>
+            <div className="space-y-3">
+              {prayers
+                .filter((p) => !p.is_private || p.user_email === user.email)
+                .map((prayer) => (
+                  <div
+                    key={prayer.id}
+                    className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-stone-800">
+                        {prayer.user_name} {prayer.is_private ? '(Pribadi)' : ''}
+                      </span>
+                      {prayer.is_answered && (
+                        <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+                          Doa Terjawab
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-stone-700 leading-relaxed">{prayer.content}</p>
+                    <div className="flex items-center gap-3 mt-3 pt-2 border-t border-stone-100">
                       <button
-                        type="button"
-                        onClick={() => toggleAmenCommunity(p.id)}
-                        className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition ${
-                          p.hasPrayed
-                            ? 'bg-[#5A7D6C] border-[#5A7D6C] text-white'
-                            : 'bg-white border-[#D8D1C5] text-[#5A7D6C]'
-                        }`}
+                        onClick={() => handlePrayForSomeone(prayer)}
+                        className="text-xs font-semibold text-amber-700 hover:underline"
                       >
-                        <IconHeart className="w-3.5 h-3.5" />
-                        <span>Amin, saya doakan ({p.amenCount})</span>
+                        🙏 Amin / Didoakan ({prayer.pray_count || 0})
                       </button>
+                      {prayer.user_email === user.email && (
+                        <button
+                          onClick={() => handleToggleAnswered(prayer)}
+                          className="text-xs text-stone-500 hover:text-emerald-700"
+                        >
+                          {prayer.is_answered ? 'Batal terjawab' : 'Tandai terjawab'}
+                        </button>
+                      )}
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                  </div>
+                ))}
+            </div>
           </div>
         )}
 
         {/* TAB: SERTIFIKAT */}
-        {activeTab === 'certificate' && (
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border-4 border-double border-[#C89F5B] text-center shadow-sm">
-            <p className="text-[11px] uppercase tracking-[0.25em] text-[#C89F5B] font-bold">
-              Sertifikat Penyelesaian
+        {activeTab === 'sertifikat' && (
+          <div className="bg-white rounded-3xl border-2 border-amber-200 p-6 text-center shadow-sm">
+            <p className="text-[11px] tracking-widest uppercase text-amber-700 font-semibold">
+              Sertifikat Perjalanan Iman
             </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#5A7D6C] mt-2 tracking-wide">
-              MY BIBLE JOURNEY
+            <h2 className="text-xl font-bold text-stone-800 mt-2">
+              {user.name}
             </h2>
-            <p className="text-xs sm:text-sm font-medium text-[#7D776C] mt-1">
-              Perjalanan Iman 365 Hari Bersama Tuhan
+            <p className="text-xs text-stone-500 mt-1">
+              Telah menyelesaikan <span className="font-bold text-amber-700">{completedDays.length}</span> dari 365 hari bacaan Alkitab.
             </p>
-
-            <div className="my-6">
-              <p className="text-xs text-[#7D776C]">Diberikan kepada sahabat:</p>
-              <p className="text-2xl font-serif font-bold text-[#2F3A34] mt-1 border-b border-[#C89F5B] inline-block px-6 pb-1">
-                {user.nickname}
-              </p>
-            </div>
-
-            <p className="text-xs sm:text-sm text-[#46524B] leading-relaxed max-w-lg mx-auto">
-              Sebagai apresiasi atas ketekunan menyelesaikan perjalanan membaca Alkitab selama 365 hari, setiap halaman yang dibaca adalah kesempatan untuk semakin mengenal Dia, setiap firman yang direnungkan adalah benih yang dapat bertumbuh dalam kehidupan.
+            <div className="my-4 h-px bg-amber-100" />
+            <p className="text-xs italic text-stone-600 leading-relaxed">
+              "Firman-Mu itu pelita bagi kakiku dan terang bagi jalanku."
+              <br />
+              <span className="font-semibold not-italic text-stone-800">— Mazmur 119:105</span>
             </p>
-
-            <blockquote className="mt-5 text-xs sm:text-sm italic text-[#5A7D6C] font-medium">
-              Mazmur 119:105 "Firman-Mu itu pelita bagi kakiku dan terang bagi jalanku."
-            </blockquote>
-
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <span className="text-[11px] text-[#8C8476]">
-                Status: {completedDays.length} / 365 hari selesai
-              </span>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="bg-[#5A7D6C] text-white px-5 py-2 rounded-xl text-xs font-semibold"
-              >
-                Cetak / Simpan PDF
-              </button>
-            </div>
           </div>
         )}
 
-        {/* TAB: ADMIN */}
-        {activeTab === 'admin' && (
-          <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA]">
-            <h2 className="font-bold text-base mb-1">Dashboard Khusus Admin</h2>
-            <p className="text-xs text-[#7D776C] mb-4">
-              Perbarui ayat Alkitab & kata-kata penyemangat harian untuk dashboard.
-            </p>
+        {/* TAB: KHUSUS ADMIN (Hanya terbuka lewat klik judul 5x + PIN) */}
+        {activeTab === 'admin' && isAdmin && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold text-stone-800">Panel Admin</h2>
+                <button
+                  onClick={() => setActiveTab('beranda')}
+                  className="text-xs text-amber-700 font-semibold"
+                >
+                  Kembali ke Beranda
+                </button>
+              </div>
 
-            {!isAdminUnlocked ? (
-              <form onSubmit={handleUnlockAdmin} className="max-w-xs space-y-3">
+              <form onSubmit={handleSaveDevotional} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">
+                    Ayat Harian
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={devotional.verse}
+                    onChange={(e) => setDevotional({ ...devotional, verse: e.target.value })}
+                    className="w-full rounded-xl border border-stone-200 p-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">
+                    Kata Penyemangat
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={devotional.message}
+                    onChange={(e) => setDevotional({ ...devotional, message: e.target.value })}
+                    className="w-full rounded-xl border border-stone-200 p-2.5 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-xl"
+                >
+                  Simpan Ayat & Pesan
+                </button>
+              </form>
+            </div>
+
+            {/* Pengatur Gambar per Sesi */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold text-stone-800 uppercase tracking-wider">
+                Atur Gambar per Sesi
+              </h3>
+              {['beranda', 'bacaan', 'doa', 'sertifikat', 'admin'].map((tabKey) => {
+                const activeSrc = customImages[tabKey] || DEFAULT_SESSION_IMAGES[tabKey];
+                return (
+                  <div key={tabKey} className="pt-2 border-t border-stone-100 first:border-0 first:pt-0">
+                    <p className="text-xs font-semibold text-stone-700 capitalize mb-2">{tabKey}</p>
+                    <div className="grid grid-cols-6 gap-2">
+                      {AVAILABLE_GALLERY.map((imgSrc) => (
+                        <button
+                          key={imgSrc}
+                          type="button"
+                          onClick={() => handleSelectSessionImage(tabKey, imgSrc)}
+                          className={`rounded-lg overflow-hidden border-2 ${
+                            activeSrc === imgSrc ? 'border-amber-600' : 'border-transparent'
+                          }`}
+                        >
+                          <img src={imgSrc} alt="" className="w-full h-10 object-cover block" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Ganti PIN Admin (Lokal) */}
+            <form
+              onSubmit={handleChangePin}
+              className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-2"
+            >
+              <h3 className="text-xs font-bold text-stone-800 uppercase tracking-wider">
+                Ganti PIN Admin
+              </h3>
+              <div className="flex gap-2">
                 <input
                   type="password"
-                  value={adminPin}
-                  onChange={(e) => setAdminPin(e.target.value)}
-                  placeholder="Masukkan PIN Admin (default: 1234)"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#D8D1C5] text-sm"
+                  placeholder="PIN baru (min. 4 digit)"
+                  value={newPinInput}
+                  onChange={(e) => setNewPinInput(e.target.value)}
+                  className="flex-1 rounded-xl border border-stone-200 px-3 py-2 text-xs"
                 />
                 <button
                   type="submit"
-                  className="bg-[#5A7D6C] text-white px-4 py-2 rounded-xl text-xs font-semibold"
+                  className="bg-stone-800 text-white text-xs font-semibold px-4 py-2 rounded-xl"
                 >
-                  Buka Panel Admin
+                  Ubah
                 </button>
-              </form>
-            ) : (
-              <form onSubmit={handleSaveDevotional} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Referensi Ayat</label>
-                  <input
-                    type="text"
-                    value={adminRefInput}
-                    onChange={(e) => setAdminRefInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#D8D1C5] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Isi Ayat Alkitab</label>
-                  <textarea
-                    rows={2}
-                    value={adminVerseInput}
-                    onChange={(e) => setAdminVerseInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#D8D1C5] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Kata-kata Penyemangat</label>
-                  <textarea
-                    rows={2}
-                    value={adminMsgInput}
-                    onChange={(e) => setAdminMsgInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[#D8D1C5] text-sm"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="bg-[#5A7D6C] text-white px-5 py-2.5 rounded-xl text-xs font-semibold"
-                >
-                  Simpan & Tayangkan
-                </button>
-              </form>
-            )}
+              </div>
+              {pinSavedMsg && <p className="text-xs text-emerald-700">{pinSavedMsg}</p>}
+            </form>
           </div>
         )}
       </main>
 
-      {/* Navigasi Bawah */}
-      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-[#EAE4DA] z-30">
-        <div className="max-w-3xl mx-auto grid grid-cols-5">
-          {[
-            { id: 'dashboard', label: 'Beranda', Icon: IconFlame },
-            { id: 'reading', label: 'Bacaan', Icon: IconBook },
-            { id: 'prayer', label: 'Doa', Icon: IconHeart },
-            { id: 'certificate', label: 'Sertifikat', Icon: IconAward },
-            { id: 'admin', label: 'Admin', Icon: IconShield },
-          ].map((nav) => {
-            const active = activeTab === nav.id;
-            const NavIcon = nav.Icon;
+      {/* Bottom Navigation — HANYA 4 TAB PENGGUNA (TIDAK ADA ADMIN) */}
+      <nav className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-stone-200">
+        <div className="max-w-2xl mx-auto grid grid-cols-4">
+          {USER_TABS.map((tab) => {
+            const active = activeTab === tab.id;
             return (
               <button
-                key={nav.id}
-                type="button"
-                onClick={() => setActiveTab(nav.id)}
-                className={`flex flex-col items-center justify-center py-2.5 text-[11px] font-medium transition ${
-                  active ? 'text-[#5A7D6C] font-bold' : 'text-[#8C8476]'
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
+                  active ? 'text-amber-700 font-bold' : 'text-stone-400 hover:text-stone-700'
                 }`}
               >
-                <NavIcon className="w-5 h-5 mb-0.5" />
-                <span>{nav.label}</span>
+                <span className="text-base">{tab.icon}</span>
+                <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
       </nav>
+
+      {/* Modal PIN Admin Tersembunyi */}
+      {showAdminPinModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleVerifyPin}
+            className="w-full max-w-xs bg-white rounded-2xl p-5 shadow-xl space-y-3"
+          >
+            <h3 className="text-sm font-bold text-stone-800">Masukkan PIN Admin</h3>
+            <input
+              type="password"
+              autoFocus
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="PIN"
+              className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
+            />
+            {pinError && <p className="text-xs text-red-600">{pinError}</p>}
+            <div className="flex gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => setShowAdminPinModal(false)}
+                className="text-xs text-stone-500 px-3 py-2"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-xl"
+              >
+                Masuk
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
