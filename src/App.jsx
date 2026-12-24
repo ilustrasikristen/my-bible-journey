@@ -606,13 +606,13 @@ export default function App() {
         {activeTab === 'sertifikat' && (
           <div className="bg-white rounded-3xl border-2 border-amber-200 p-6 text-center shadow-sm">
             <p className="text-[11px] tracking-widest uppercase text-amber-700 font-semibold">
-              Sertifikat Perjalanan Iman
+              DIBERIKAN KEPADA SAHABAT
             </p>
             <h2 className="text-xl font-bold text-stone-800 mt-2">
               {user.name}
             </h2>
             <p className="text-xs text-stone-500 mt-1">
-              Telah menyelesaikan <span className="font-bold text-amber-700">{completedDays.length}</span> dari 365 hari bacaan Alkitab.
+              Sebagai apresiasi atas ketekunan menyelesaikan perjalanan membaca Alkitab 365 hari.Setiap halaman yang dibaca adalah kesempatan untuk semakin mengenal Dia.Setiap firman yang direnungkan adalah benih yang dapat bertumbuh dalam kehidupan. <span className="font-bold text-amber-700">{completedDays.length}</span> dari 365 hari bacaan Alkitab.
             </p>
             <div className="my-4 h-px bg-amber-100" />
             <p className="text-xs italic text-stone-600 leading-relaxed">
