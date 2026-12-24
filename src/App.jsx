@@ -486,4 +486,398 @@ export default function App() {
                 "{devotional.verse}"
               </p>
               <p className="text-xs font-semibold text-[#F4E3C1] mt-1">{devotional.reference}</p>
-              <p className="text-xs text-white/85 mt-3 pt-3 border-t border-white
+              <p className="text-xs text-white/85 mt-3 pt-3 border-t border-white/15">
+                {devotional.message}
+              </p>
+            </div>
+
+            {/* Ringkasan Progres */}
+            <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA]">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="font-bold text-sm">Progres Bacaan 365 Hari</h2>
+                <span className="text-xs font-bold text-[#5A7D6C]">
+                  {completedDays.length} / 365 ({progressPercent}%)
+                </span>
+              </div>
+              <div className="w-full h-3 bg-[#EFEAE2] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#C89F5B] transition-all duration-300"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <p className="text-xs text-[#7D776C] mt-2">
+                Urutan bacaan lengkap dari Kejadian hingga Wahyu.
+              </p>
+            </div>
+
+            {/* Galeri 6 Ilustrasi Kristen */}
+            <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA]">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-bold text-sm">Galeri Ilustrasi Kristen</h2>
+                <span className="text-[11px] text-[#7D776C]">Ketuk untuk ganti gambar</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {illustrations.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setUploadSlotId(item.id);
+                      fileInputRef.current?.click();
+                    }}
+                    className="group relative aspect-square rounded-2xl overflow-hidden border border-[#EAE4DA] bg-[#F5F1EB] text-left"
+                  >
+                    <img
+                      src={item.src}
+                      alt={item.title}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent p-2 text-white">
+                      <p className="text-xs font-semibold leading-tight">{String(item.title)}</p>
+                      <p className="text-[10px] text-white/80">{String(item.subtitle)}</p>
+                    </div>
+                    <div className="absolute top-2 right-2 bg-white/85 text-[#5A7D6C] p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition">
+                      <IconUpload className="w-3.5 h-3.5" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* TAB: BACAAN ALKITAB */}
+        {activeTab === 'reading' && (
+          <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="font-bold text-base">Bacaan Alkitab (Kejadian – Wahyu)</h2>
+                <p className="text-xs text-[#7D776C]">Centang hari yang sudah selesai dibaca</p>
+              </div>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari hari / kitab..."
+                className="px-3 py-2 rounded-xl border border-[#D8D1C5] text-xs focus:outline-none focus:ring-2 focus:ring-[#5A7D6C]"
+              />
+            </div>
+
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+              {filteredPlan.map((item) => {
+                const isDone = completedDays.includes(item.day);
+                return (
+                  <button
+                    key={item.day}
+                    type="button"
+                    onClick={() => toggleDayComplete(item.day)}
+                    className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl border text-left transition ${
+                      isDone
+                        ? 'bg-[#EEF4F0] border-[#5A7D6C]/40'
+                        : 'bg-[#FAF8F5] border-[#EAE4DA] hover:bg-[#F3EFE8]'
+                    }`}
+                  >
+                    <div>
+                      <span className="text-[11px] font-bold text-[#5A7D6C] uppercase">
+                        Hari {item.day}
+                      </span>
+                      <p className={`text-sm font-medium ${isDone ? 'line-through text-[#6D7B73]' : ''}`}>
+                        {item.passage}
+                      </p>
+                    </div>
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center border ${
+                        isDone
+                          ? 'bg-[#5A7D6C] border-[#5A7D6C] text-white'
+                          : 'border-[#C9C1B4] bg-white'
+                      }`}
+                    >
+                      {isDone && <IconCheck className="w-4 h-4" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {!searchQuery && (
+              <p className="text-[11px] text-[#8C8476] mt-3 text-center">
+                Menampilkan Hari 1–60. Gunakan kolom pencarian untuk melihat Hari 61–365.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* TAB: RUANG DOA */}
+        {activeTab === 'prayer' && (
+          <div className="space-y-4">
+            <div className="flex gap-2 bg-white p-1.5 rounded-2xl border border-[#EAE4DA]">
+              <button
+                type="button"
+                onClick={() => setPrayerSubTab('private')}
+                className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
+                  prayerSubTab === 'private'
+                    ? 'bg-[#5A7D6C] text-white'
+                    : 'text-[#5A7D6C] hover:bg-[#FAF8F5]'
+                }`}
+              >
+                Jurnal Doaku & Terjawab
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrayerSubTab('community')}
+                className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
+                  prayerSubTab === 'community'
+                    ? 'bg-[#5A7D6C] text-white'
+                    : 'text-[#5A7D6C] hover:bg-[#FAF8F5]'
+                }`}
+              >
+                Doakan Sesama
+              </button>
+            </div>
+
+            {prayerSubTab === 'private' ? (
+              <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA] space-y-4">
+                <h2 className="font-bold text-sm">Jurnal Doaku & Doa yang Terjawab</h2>
+                <form onSubmit={handleAddPersonalPrayer} className="space-y-2">
+                  <textarea
+                    rows={3}
+                    value={newPrayerText}
+                    onChange={(e) => setNewPrayerText(e.target.value)}
+                    placeholder="Tulis pokok doa pribadimu di sini..."
+                    className="w-full p-3 rounded-2xl border border-[#D8D1C5] text-sm focus:outline-none focus:ring-2 focus:ring-[#5A7D6C]"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-[#5A7D6C] text-white px-4 py-2 rounded-xl text-xs font-semibold"
+                  >
+                    Simpan ke Jurnal Doa
+                  </button>
+                </form>
+
+                <div className="space-y-2">
+                  {personalPrayers.map((p) => (
+                    <div
+                      key={p.id}
+                      className={`p-4 rounded-2xl border ${
+                        p.isAnswered
+                          ? 'bg-[#EEF4F0] border-[#5A7D6C]/30'
+                          : 'bg-[#FAF8F5] border-[#EAE4DA]'
+                      }`}
+                    >
+                      <p className="text-sm">{p.content}</p>
+                      <div className="flex items-center justify-between mt-3 pt-2 border-t border-black/5">
+                        <span className="text-[11px] text-[#7D776C]">{p.date}</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => togglePrayerAnswered(p.id)}
+                            className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${
+                              p.isAnswered
+                                ? 'bg-[#5A7D6C] text-white'
+                                : 'bg-white border border-[#5A7D6C] text-[#5A7D6C]'
+                            }`}
+                          >
+                            {p.isAnswered ? 'Sudah Terjawab' : 'Tandai Terjawab'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deletePersonalPrayer(p.id)}
+                            className="text-red-500 p-1"
+                            aria-label="Hapus doa"
+                          >
+                            <IconTrash className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA] space-y-4">
+                <h2 className="font-bold text-sm">Doakan Sesama</h2>
+                <form onSubmit={handleAddCommunityPrayer} className="space-y-2">
+                  <textarea
+                    rows={3}
+                    value={newPrayerText}
+                    onChange={(e) => setNewPrayerText(e.target.value)}
+                    placeholder="Bagikan pokok doa agar sahabat lain bisa ikut mendoakan..."
+                    className="w-full p-3 rounded-2xl border border-[#D8D1C5] text-sm focus:outline-none focus:ring-2 focus:ring-[#5A7D6C]"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-[#C89F5B] text-white px-4 py-2 rounded-xl text-xs font-semibold"
+                  >
+                    Kirim Pokok Doa
+                  </button>
+                </form>
+
+                <div className="space-y-2">
+                  {communityPrayers.map((p) => (
+                    <div key={p.id} className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#EAE4DA]">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-bold text-[#5A7D6C]">{p.author}</span>
+                        <span className="text-[11px] text-[#7D776C]">{p.date}</span>
+                      </div>
+                      <p className="text-sm">{p.content}</p>
+                      <button
+                        type="button"
+                        onClick={() => toggleAmenCommunity(p.id)}
+                        className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition ${
+                          p.hasPrayed
+                            ? 'bg-[#5A7D6C] border-[#5A7D6C] text-white'
+                            : 'bg-white border-[#D8D1C5] text-[#5A7D6C]'
+                        }`}
+                      >
+                        <IconHeart className="w-3.5 h-3.5" />
+                        <span>Amin, saya doakan ({p.amenCount})</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB: SERTIFIKAT */}
+        {activeTab === 'certificate' && (
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border-4 border-double border-[#C89F5B] text-center shadow-sm">
+            <p className="text-[11px] uppercase tracking-[0.25em] text-[#C89F5B] font-bold">
+              Sertifikat Penyelesaian
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#5A7D6C] mt-2 tracking-wide">
+              MY BIBLE JOURNEY
+            </h2>
+            <p className="text-xs sm:text-sm font-medium text-[#7D776C] mt-1">
+              Perjalanan Iman 365 Hari Bersama Tuhan
+            </p>
+
+            <div className="my-6">
+              <p className="text-xs text-[#7D776C]">Diberikan kepada sahabat:</p>
+              <p className="text-2xl font-serif font-bold text-[#2F3A34] mt-1 border-b border-[#C89F5B] inline-block px-6 pb-1">
+                {user.nickname}
+              </p>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[#46524B] leading-relaxed max-w-lg mx-auto">
+              Sebagai apresiasi atas ketekunan menyelesaikan perjalanan membaca Alkitab selama 365 hari, setiap halaman yang dibaca adalah kesempatan untuk semakin mengenal Dia, setiap firman yang direnungkan adalah benih yang dapat bertumbuh dalam kehidupan.
+            </p>
+
+            <blockquote className="mt-5 text-xs sm:text-sm italic text-[#5A7D6C] font-medium">
+              Mazmur 119:105 "Firman-Mu itu pelita bagi kakiku dan terang bagi jalanku."
+            </blockquote>
+
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <span className="text-[11px] text-[#8C8476]">
+                Status: {completedDays.length} / 365 hari selesai
+              </span>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="bg-[#5A7D6C] text-white px-5 py-2 rounded-xl text-xs font-semibold"
+              >
+                Cetak / Simpan PDF
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: ADMIN */}
+        {activeTab === 'admin' && (
+          <div className="bg-white rounded-3xl p-5 border border-[#EAE4DA]">
+            <h2 className="font-bold text-base mb-1">Dashboard Khusus Admin</h2>
+            <p className="text-xs text-[#7D776C] mb-4">
+              Perbarui ayat Alkitab & kata-kata penyemangat harian untuk dashboard.
+            </p>
+
+            {!isAdminUnlocked ? (
+              <form onSubmit={handleUnlockAdmin} className="max-w-xs space-y-3">
+                <input
+                  type="password"
+                  value={adminPin}
+                  onChange={(e) => setAdminPin(e.target.value)}
+                  placeholder="Masukkan PIN Admin (default: 1234)"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#D8D1C5] text-sm"
+                />
+                <button
+                  type="submit"
+                  className="bg-[#5A7D6C] text-white px-4 py-2 rounded-xl text-xs font-semibold"
+                >
+                  Buka Panel Admin
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleSaveDevotional} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Referensi Ayat</label>
+                  <input
+                    type="text"
+                    value={adminRefInput}
+                    onChange={(e) => setAdminRefInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#D8D1C5] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Isi Ayat Alkitab</label>
+                  <textarea
+                    rows={2}
+                    value={adminVerseInput}
+                    onChange={(e) => setAdminVerseInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#D8D1C5] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Kata-kata Penyemangat</label>
+                  <textarea
+                    rows={2}
+                    value={adminMsgInput}
+                    onChange={(e) => setAdminMsgInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#D8D1C5] text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="bg-[#5A7D6C] text-white px-5 py-2.5 rounded-xl text-xs font-semibold"
+                >
+                  Simpan & Tayangkan
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Navigasi Bawah */}
+      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-[#EAE4DA] z-30">
+        <div className="max-w-3xl mx-auto grid grid-cols-5">
+          {[
+            { id: 'dashboard', label: 'Beranda', Icon: IconFlame },
+            { id: 'reading', label: 'Bacaan', Icon: IconBook },
+            { id: 'prayer', label: 'Doa', Icon: IconHeart },
+            { id: 'certificate', label: 'Sertifikat', Icon: IconAward },
+            { id: 'admin', label: 'Admin', Icon: IconShield },
+          ].map((nav) => {
+            const active = activeTab === nav.id;
+            const NavIcon = nav.Icon;
+            return (
+              <button
+                key={nav.id}
+                type="button"
+                onClick={() => setActiveTab(nav.id)}
+                className={`flex flex-col items-center justify-center py-2.5 text-[11px] font-medium transition ${
+                  active ? 'text-[#5A7D6C] font-bold' : 'text-[#8C8476]'
+                }`}
+              >
+                <NavIcon className="w-5 h-5 mb-0.5" />
+                <span>{nav.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
