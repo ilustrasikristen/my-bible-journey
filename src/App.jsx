@@ -674,18 +674,24 @@ export default function App() {
                                 onClick={() => handleToggleAnswered(prayer)}
                                 className="text-xs text-stone-500 hover:text-emerald-700"
                               >
-                               {prayer.user_email === user.email && (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleAnswered(prayer)}
-                                className="text-xs text-stone-500 hover:text-emerald-700"
-                              >
-                                {prayer.is_answered ? 'Batal terjawab' : 'Tandai terjawab'}
-                              </button>
-                            )}
-                            {isAdmin && (
-                              <button
-                                type="button"
+                              {prayer.user_email === user.email && (
+  <button
+    type="button"
+    onClick={() => handleToggleAnswered(prayer)}
+    className="text-xs text-stone-500 hover:text-emerald-700"
+  >
+    {prayer.is_answered ? 'Batal terjawab' : 'Tandai terjawab'}
+  </button>
+)}
+{isAdmin && (
+  <button
+    type="button"
+    onClick={() => handleDeletePrayer(prayer)}
+    className="text-xs font-semibold text-red-600 hover:underline ml-auto"
+  >
+    Hapus
+  </button>
+)}
                                 onClick={() => handleDeletePrayer(prayer)}
                                 className="text-xs font-semibold text-red-600 hover:underline ml-auto"
                               >
