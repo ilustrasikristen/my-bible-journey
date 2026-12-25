@@ -119,6 +119,7 @@ export default function App() {
   const [prayers, setPrayers] = useState([]);
   const [newPrayer, setNewPrayer] = useState('');
   const [isPrivatePrayer, setIsPrivatePrayer] = useState(false);
+  const [prayerSubTab, setPrayerSubTab] = useState('bersama');
 
   const [devotional, setDevotional] = useState({
     verse: 'Mazmur 119:105 — Firman-Mu itu pelita bagi kakiku dan terang bagi jalanku.',
