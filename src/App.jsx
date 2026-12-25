@@ -308,6 +308,13 @@ export default function App() {
     }
   }
 
+  async function handleDeletePrayer(prayer) {
+    if (!window.confirm('Yakin ingin menghapus pokok doa ini?')) return;
+    if (supabase) {
+      await supabase.from('prayers').delete().eq('id', prayer.id);
+    }
+    setPrayers((prev) => prev.filter((p) => p.id !== prayer.id));
+  }
   // Pemicu tersembunyi Admin: klik judul 5x
   function handleSecretAdminTrigger() {
     const next = secretClicks + 1;
