@@ -668,7 +668,7 @@ export default function App() {
                             >
                               🙏 Amin / Didoakan ({prayer.pray_count || 0})
                             </button>
-                           {prayer.user_email === user.email && (
+{prayer.user_email === user.email && (
                               <button
                                 type="button"
                                 onClick={() => handleToggleAnswered(prayer)}
@@ -677,12 +677,6 @@ export default function App() {
                                 {prayer.is_answered ? 'Batal terjawab' : 'Tandai terjawab'}
                               </button>
                             )}
-{isAdmin && (
-  <button
-    type="button"
-    onClick={() => handleDeletePrayer(prayer)}
-    className="text-xs font-semibold text-red-600 hover:underline ml-auto"
-  >
     Hapus
   </button>
 )}
