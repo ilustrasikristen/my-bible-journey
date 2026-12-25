@@ -668,21 +668,15 @@ export default function App() {
                             >
                               🙏 Amin / Didoakan ({prayer.pray_count || 0})
                             </button>
-                            {prayer.user_email === user.email && (
+                           {prayer.user_email === user.email && (
                               <button
                                 type="button"
                                 onClick={() => handleToggleAnswered(prayer)}
                                 className="text-xs text-stone-500 hover:text-emerald-700"
                               >
-                              {prayer.user_email === user.email && (
-  <button
-    type="button"
-    onClick={() => handleToggleAnswered(prayer)}
-    className="text-xs text-stone-500 hover:text-emerald-700"
-  >
-    {prayer.is_answered ? 'Batal terjawab' : 'Tandai terjawab'}
-  </button>
-)}
+                                {prayer.is_answered ? 'Batal terjawab' : 'Tandai terjawab'}
+                              </button>
+                            )}
 {isAdmin && (
   <button
     type="button"
