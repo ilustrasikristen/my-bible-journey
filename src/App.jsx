@@ -527,7 +527,7 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB: DOA */}
+       {/* TAB: DOA */}
         {activeTab === 'doa' && (
           <div className="space-y-4">
             <form
@@ -561,47 +561,116 @@ export default function App() {
               </div>
             </form>
 
-            <div className="space-y-3">
-              {prayers
-                .filter((p) => !p.is_private || p.user_email === user.email)
-                .map((prayer) => (
-                  <div
-                    key={prayer.id}
-                    className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold text-stone-800">
-                        {prayer.user_name} {prayer.is_private ? '(Pribadi)' : ''}
-                      </span>
-                      {prayer.is_answered && (
-                        <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
-                          Doa Terjawab
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm text-stone-700 leading-relaxed">{prayer.content}</p>
-                    <div className="flex items-center gap-3 mt-3 pt-2 border-t border-stone-100">
-                      <button
-                        onClick={() => handlePrayForSomeone(prayer)}
-                        className="text-xs font-semibold text-amber-700 hover:underline"
-                      >
-                        🙏 Amin / Didoakan ({prayer.pray_count || 0})
-                      </button>
-                      {prayer.user_email === user.email && (
-                        <button
-                          onClick={() => handleToggleAnswered(prayer)}
-                          className="text-xs text-stone-500 hover:text-emerald-700"
-                        >
-                          {prayer.is_answered ? 'Batal terjawab' : 'Tandai terjawab'}
-                        </button>
-                      )}
-                    </div>
+            {/* Sub-tab Doa Bersama / Doa Pribadi / Doa Terjawab */}
+            {(() => {
+              const visiblePrayers = prayers.filter(
+                (p) => !p.is_private || p.user_email === user.email
+              );
+              const sharedPrayers = visiblePrayers.filter(
+                (p) => !p.is_private && !p.is_answered
+              );
+              const privatePrayers = visiblePrayers.filter(
+                (p) => p.is_private && p.user_email === user.email
+              );
+              const answeredPrayers = visiblePrayers.filter((p) => p.is_answered);
+
+              const activeList =
+                prayerSubTab === 'pribadi'
+                  ? privatePrayers
+                  : prayerSubTab === 'terjawab'
+                  ? answeredPrayers
+                  : sharedPrayers;
+
+              return (
+                <>
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    <button
+                      type="button"
+                      onClick={() => setPrayerSubTab('bersama')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                        prayerSubTab === 'bersama'
+                          ? 'bg-amber-700 text-white border-amber-700'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      Doa Bersama ({sharedPrayers.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPrayerSubTab('pribadi')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                        prayerSubTab === 'pribadi'
+                          ? 'bg-amber-700 text-white border-amber-700'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      Doa Pribadi ({privatePrayers.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPrayerSubTab('terjawab')}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                        prayerSubTab === 'terjawab'
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      Doa Terjawab ({answeredPrayers.length})
+                    </button>
                   </div>
-                ))}
-            </div>
+
+                  <div className="space-y-3">
+                    {activeList.length === 0 ? (
+                      <div className="bg-white rounded-2xl border border-stone-200 p-6 text-center text-xs text-stone-500">
+                        Belum ada pokok doa di bagian ini.
+                      </div>
+                    ) : (
+                      activeList.map((prayer) => (
+                        <div
+                          key={prayer.id}
+                          className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm"
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-bold text-stone-800">
+                              {prayer.user_name || prayer.author_name || 'Sahabat'}{' '}
+                              {prayer.is_private ? '(Pribadi)' : ''}
+                            </span>
+                            {prayer.is_answered && (
+                              <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                Doa Terjawab
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-stone-700 leading-relaxed">
+                            {prayer.content}
+                          </p>
+                          <div className="flex items-center gap-3 mt-3 pt-2 border-t border-stone-100">
+                            <button
+                              type="button"
+                              onClick={() => handlePrayForSomeone(prayer)}
+                              className="text-xs font-semibold text-amber-700 hover:underline"
+                            >
+                              🙏 Amin / Didoakan ({prayer.pray_count || 0})
+                            </button>
+                            {prayer.user_email === user.email && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleAnswered(prayer)}
+                                className="text-xs text-stone-500 hover:text-emerald-700"
+                              >
+                                {prayer.is_answered ? 'Batal terjawab' : 'Tandai terjawab'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
-
         {/* TAB: SERTIFIKAT */}
         {activeTab === 'sertifikat' && (
           <div className="bg-white rounded-3xl border-2 border-amber-200 p-6 text-center shadow-sm">
