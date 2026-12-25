@@ -274,8 +274,8 @@ export default function App() {
       user_name: user.name,
       user_email: user.email,
       content: newPrayer.trim(),
-      is_private: isPrivatePrayer,
-      is_answered: false,
+      is_private: prayerSubTab === 'pribadi' ? true : isPrivatePrayer,
+      is_answered: prayerSubTab === 'terjawab',
       pray_count: 0,
     };
 
