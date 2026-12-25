@@ -535,12 +535,20 @@ export default function App() {
               onSubmit={handleSubmitPrayer}
               className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3"
             >
-              <h2 className="text-sm font-bold text-stone-800">Tulis Pokok Doa</h2>
+             <h2 className="text-sm font-bold text-stone-800">
+                {prayerSubTab === 'terjawab'
+                  ? 'Tulis Kesaksian / Doa Terjawab'
+                  : 'Tulis Pokok Doa'}
+              </h2>
               <textarea
                 rows={3}
                 value={newPrayer}
                 onChange={(e) => setNewPrayer(e.target.value)}
-                placeholder="Tuliskan doa pribadi atau permohonan doa bersama..."
+                placeholder={
+                  prayerSubTab === 'terjawab'
+                    ? 'Bagikan doa yang sudah dijawab Tuhan untuk menguatkan sesama...'
+                    : 'Tuliskan doa pribadi atau permohonan doa bersama...'
+                }
                 className="w-full rounded-xl border border-stone-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
               <div className="flex items-center justify-between">
