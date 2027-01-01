@@ -215,12 +215,19 @@ export default function App() {
     };
 
     try {
-      if (supabase) {
-        await supabase.from('profiles').upsert(
-          { email: profile.email, name: profile.name },
-          { onConflict: 'email' }
-        );
-      }
+if (supabase) {
+          const { data: existingProfile } = await supabase
+            .from('profiles')
+            .select('email')
+            .eq('email', profile.email)
+            .limit(1);
+
+          if (!existingProfile || existingProfile.length === 0) {
+            await supabase
+              .from('profiles')
+              .insert({ email: profile.email, name: profile.name });
+          }
+        }
     } catch {
       // Lanjutkan ke lokal jika jaringan/policy bermasalah
     }
