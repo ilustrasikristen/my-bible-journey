@@ -267,6 +267,7 @@ export default function App() {
           { onConflict: 'user_email,day_number', ignoreDuplicates: true }
         );
     }
+     }
 
   async function handleSubmitPrayer(e) {
     e.preventDefault();
