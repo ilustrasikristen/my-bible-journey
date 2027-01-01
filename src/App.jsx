@@ -253,7 +253,7 @@ export default function App() {
 
     setCompletedDays(updated);
 
-    if (!supabase) return;
+   if (!supabase) return;
     if (isDone) {
       await supabase
         .from('reading_progress')
@@ -262,9 +262,11 @@ export default function App() {
     } else {
       await supabase
         .from('reading_progress')
-        .insert({ user_email: user.email, day_number: day });
+        .upsert(
+          { user_email: user.email, day_number: day },
+          { onConflict: 'user_email,day_number', ignoreDuplicates: true }
+        );
     }
-  }
 
   async function handleSubmitPrayer(e) {
     e.preventDefault();
