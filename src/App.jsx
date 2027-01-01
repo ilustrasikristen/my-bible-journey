@@ -253,21 +253,25 @@ export default function App() {
 
     setCompletedDays(updated);
 
-   if (!supabase) return;
-    if (isDone) {
-      await supabase
-        .from('reading_progress')
-        .delete()
-        .match({ user_email: user.email, day_number: day });
-    } else {
-      await supabase
-        .from('reading_progress')
-        .upsert(
-          { user_email: user.email, day_number: day },
-          { onConflict: 'user_email,day_number', ignoreDuplicates: true }
-        );
-    }
-     }
+  if (!supabase) return;
+ if (isDone) {
+   await supabase
+     .from('reading_progress')
+     .delete()
+     .match({ user_email: user.email, day_number: day });
+ } else {
+   const { data: existing } = await supabase
+     .from('reading_progress')
+     .select('id')
+     .match({ user_email: user.email, day_number: day })
+     .limit(1);
+
+   if (!existing || existing.length === 0) {
+     await supabase
+       .from('reading_progress')
+       .insert({ user_email: user.email, day_number: day });
+   }
+ }
 
   async function handleSubmitPrayer(e) {
     e.preventDefault();
