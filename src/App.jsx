@@ -914,4 +914,3 @@ if (supabase) {
     </div>
   );
 }
-}
