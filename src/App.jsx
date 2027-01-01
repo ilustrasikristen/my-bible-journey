@@ -260,24 +260,44 @@ if (supabase) {
 
     setCompletedDays(updated);
 
-  if (!supabase) return;
- if (isDone) {
-   await supabase
-     .from('reading_progress')
-     .delete()
-     .match({ user_email: user.email, day_number: day });
- } else {
-   const { data: existing } = await supabase
-     .from('reading_progress')
-     .select('id')
-     .match({ user_email: user.email, day_number: day })
-     .limit(1);
+ if (!supabase) return;
+    const normalizedEmail = (user.email || '').trim().toLowerCase();
 
-   if (!existing || existing.length === 0) {
-     await supabase
-       .from('reading_progress')
-       .insert({ user_email: user.email, day_number: day });
-   }
+    if (isDone) {
+      const { error } = await supabase
+        .from('reading_progress')
+        .delete()
+        .eq('user_email', normalizedEmail)
+        .eq('day_number', day);
+
+      if (error) {
+        console.error('Gagal hapus progress:', error);
+        await loadUserData(normalizedEmail);
+      }
+    } else {
+      const { data: existing, error: selectError } = await supabase
+        .from('reading_progress')
+        .select('id')
+        .eq('user_email', normalizedEmail)
+        .eq('day_number', day)
+        .limit(1);
+
+      if (selectError) {
+        console.error('Gagal cek progress:', selectError);
+        return;
+      }
+
+      if (!existing || existing.length === 0) {
+        const { error: insertError } = await supabase
+          .from('reading_progress')
+          .insert({ user_email: normalizedEmail, day_number: day });
+
+        if (insertError && insertError.code !== '23505') {
+          console.error('Gagal simpan progress:', insertError);
+          await loadUserData(normalizedEmail);
+        }
+      }
+    }
  }
 
   async function handleSubmitPrayer(e) {
